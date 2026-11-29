@@ -9,7 +9,7 @@
     ".m4a", ".aac", ".flac", ".aif", ".aiff", ".weba", ".caf", ".wma"
   ]);
   const VIDEO_EXTENSIONS = new Set([
-    ".mp4", ".m4v", ".webm", ".ogv", ".ogg", ".mov", ".mpeg",
+    ".mp4", ".m4v", ".webm", ".ogv", ".ogg", ".mov", ".mkv", ".mpeg",
     ".mpg", ".mpe", ".ts", ".m2ts", ".wmv", ".asf"
   ]);
   const BROWSER_UNSUPPORTED_MEDIA_EXTENSIONS = new Set([".wma", ".wmv", ".asf"]);
@@ -68,6 +68,8 @@
     ugcScaleValue: $("ugcScaleValue"),
     ugcOffset: $("ugcOffset"),
     ugcOffsetValue: $("ugcOffsetValue"),
+    ugcCombo: $("ugcCombo"),
+    ugcComboBrightness: $("ugcComboBrightness"),
     speedLabel: $("speedLabel"),
     speed: $("speed"),
     speedValue: $("speedValue"),
@@ -91,7 +93,6 @@
     stepmaniaScrollDirection: $("stepmaniaScrollDirection"),
     stepmaniaColumnSpacing: $("stepmaniaColumnSpacing"),
     stepmaniaColumnSpacingValue: $("stepmaniaColumnSpacingValue"),
-    sidePanelToggle: $("sidePanelToggle"),
     playerNotesRadar: $("playerNotesRadar"),
     sudden: $("suddenButton"),
     suddenAmount: $("suddenAmount"),
@@ -165,6 +166,7 @@
     seeking: false,
     seekPreview: null,
     playGeneration: 0,
+    ugcVisualClock: null,
     videoUrl: "",
     currentBga: "",
     bgaFallbacks: [],
@@ -191,12 +193,12 @@
     playbackRate: 1,
     palette: {},
     view: "player",
-    sidePanelCollapsed: false,
     bgaBackdrop: false,
     bgaBackdropLastUpdate: -Infinity,
     backdropBaseSource: null,
     backdropLayerSource: null,
-    followedMeasure: -1
+    followedMeasure: -1,
+    inspectorScroll: null
   };
 
   function refreshPalette() {
@@ -827,6 +829,7 @@
 
   function resetLoadedContent() {
     MaiMachine.change(null, []);
+    window.KshChartEffects?.clear();
     state.chart = null;
     clearMeasureGrid();
     syncViewVisibility();
@@ -959,7 +962,9 @@
   function selectChart(index) {
     const previousSong = state.chart?.songMedia;
     stop();
+    if (state.chart !== state.charts[index]) window.KshChartEffects?.clear();
     state.chart = state.charts[index];
+    state.inspectorScroll = null;
     MaiMachine.change(state.chart, state.charts);
     state.pausedAt = -(state.chart.mode?.introDuration || 0);
     syncViewVisibility();
@@ -1012,30 +1017,35 @@
     const ugc = c.modeId === "ugc";
     const mai = c.modeId === "maimai";
     const ksh = c.modeId === "sdvx";
+    const usesAuthoredField = ugc || mai || ksh;
     $("kshSettings").hidden = !ksh;
+    ui.playerView.classList.toggle("sdvx-mode", ksh);
     ui.playerView.classList.toggle("mai-mode", mai);
     $("maiSettings").hidden = !mai;
     $("maiPlayfield").hidden = !mai;
-    ui.bgaBlur.closest(".setting-group").hidden = mai;
+    $("sharedPlayfield").hidden = mai;
     ui.maiBlur.disabled = mai && !chartHasBga(c);
-    ui.keysounds.closest("label").querySelector("span").textContent = mai ? "Hitsounds" : "Keysounds";
+    const keysoundsRow = ui.keysounds.closest("label");
+    keysoundsRow.hidden = ugc;
+    keysoundsRow.querySelector("span").textContent = mai ? "Hitsounds" : "Keysounds";
     const issues = c.diagnostics || [];
     const diagnostics = $(ugc ? "susDiagnostics" : ksh ? "kshDiagnostics" : c.modeId === "stepmania" ? "smDiagnostics" : "maiDiagnostics");
-    $("smDiagnostics").hidden = true;
+    for (const panel of document.querySelectorAll(".chart-diagnostics")) {
+      panel.hidden = panel !== diagnostics || issues.length === 0;
+    }
     if (ugc) $("ugcSettingsTitle").textContent = c.format.toUpperCase();
-    diagnostics.hidden = !issues.length;
     diagnostics.querySelector("summary").textContent = "Chart diagnostics (" + issues.length + ")";
     diagnostics.querySelector("ul").replaceChildren(...issues.slice(0, 100).map(message => {
       const li = document.createElement("li"); li.textContent = message; return li;
     }));
     ui.playerView.classList.toggle("ugc-mode", ugc);
     ui.ugcSettings.hidden = !ugc;
-    ui.scrollMode.closest(".setting-group").hidden = ugc || mai || ksh;
-    for (const control of [ui.columnWidth, ui.scratchWidth, ui.sudden, ui.laneArrangement1, ui.noteThickness]) {
-      const row = control.closest("label, .sudden-control, .lane-arrangement");
-      if (row) row.hidden = ugc || mai || ksh;
+    $("scrollSettings").hidden = usesAuthoredField;
+    for (const control of [ui.columnWidth, ui.scratchWidth, ui.sudden, ui.suddenAmount, ui.noteThickness]) {
+      control.closest("label").hidden = usesAuthoredField;
     }
-    document.querySelectorAll(".mod-control, .inspector-mod-control").forEach((row) => { row.hidden = ugc || mai || ksh; });
+    ui.laneArrangement1.closest(".lane-arrangement").hidden = usesAuthoredField;
+    document.querySelectorAll(".mod-control, .inspector-mod-control").forEach((row) => { row.hidden = usesAuthoredField; });
     modButtons.forEach((button) => {
       button.disabled = customField;
     });
@@ -1139,6 +1149,30 @@
     return elapsed < 0 ? Math.max(-(state.chart.mode?.introDuration || 0), elapsed) : elapsed * rate;
   }
 
+  function ugcVisualTime(time, frameTime) {
+    if (state.seeking || state.audio?.state !== "running") {
+      state.ugcVisualClock = null;
+      return time;
+    }
+    const clock = state.ugcVisualClock ??= { generation: -1, frameTime: 0, time: 0 };
+    const elapsed = (frameTime - clock.frameTime) / 1000;
+    let displayed = time;
+    if (clock.generation === state.playGeneration && elapsed > 0 && elapsed <= .12) {
+      const rate = playbackSpeed(), advance = elapsed * rate;
+      const predicted = clock.time + advance, error = time - predicted;
+      // The audio clock updates in blocks. Follow the display cadence between
+      // samples and correct gently toward the audio clock without accumulating drift.
+      if (Math.abs(error) <= .045 * rate) {
+        const correction = clamp(error * .12, -advance * .25, advance * .25);
+        displayed = clamp(predicted + correction, time - .024 * rate, time + .024 * rate);
+      }
+    }
+    clock.generation = state.playGeneration;
+    clock.frameTime = frameTime;
+    clock.time = displayed;
+    return displayed;
+  }
+
   function setPlaybackRate(percent) {
     if (!Number.isFinite(Number(percent))) return;
     const previousRate = playbackSpeed();
@@ -1150,10 +1184,13 @@
     state.playbackRate = clamped / 100;
     ui.songSpeed.value = String(clamped);
     ui.songSpeedValue.value = String(clamped);
-    if (previousRate !== playbackSpeed() && (state.playing || state.starting)) {
+    const rateChanged = previousRate !== playbackSpeed();
+    if (rateChanged && (state.playing || state.starting)) {
       // Rebuild both the audio schedule and clock together, including while
       // dragging the slider. An old-rate source must never accompany a new clock.
       void seekTo(liveTime);
+    } else if (rateChanged && state.chart?.modeId === "ugc") {
+      draw(state.pausedAt);
     }
     updateTempoDisplay(liveTime);
   }
@@ -1222,12 +1259,20 @@
     return promise;
   }
 
+  function keySoundsEnabled(chart = state.chart) {
+    return chart?.modeId !== "ugc" && ui.keysounds.checked;
+  }
+
+  function hasFixedPitch(event) {
+    return event.maiSound;
+  }
+
   async function updatePlaybackEnd() {
     const chart = state.chart;
     if (!chart || !state.audio) return;
     const lastCue = new Map();
     const events = [...chart.bgmEvents];
-    if (ui.keysounds.checked) {
+    if (keySoundsEnabled(chart)) {
       for (const event of chart.keyEvents) {
         if (!event.maiSound) events.push(event);
         else if (!event.loop) lastCue.set(event.object, event);
@@ -1317,8 +1362,10 @@
   }
 
   async function preloadAudio(generation) {
+    const chart = state.chart;
+    const events = chart.modeId === "ugc" ? chart.bgmEvents : chart.events;
     const bySound = new Map();
-    for (const event of state.chart.events) {
+    for (const event of events) {
       if (event.channel === "01" || /^[12][1-9]$/.test(event.channel) ||
           (/^[56][1-9]$/.test(event.channel) && event.longStart)) {
         bySound.set(event.object, event);
@@ -1332,7 +1379,7 @@
     for (let start = 0; start < needed.length; start += batchSize) {
       if (generation !== state.playGeneration) return false;
       const batch = needed.slice(start, start + batchSize);
-      await Promise.all(batch.map(event => getPlaybackBuffer(event.object, event.maiSound)));
+      await Promise.all(batch.map(event => getPlaybackBuffer(event.object, hasFixedPitch(event))));
       if (generation !== state.playGeneration) return false;
       const loaded = Math.min(start + batch.length, needed.length);
       ui.status.textContent = `Loading audio: ${loaded} / ${needed.length}`;
@@ -1353,8 +1400,9 @@
 
   function startAudioEvent(event, buffer, generation, speed, changesPitch) {
     if (!buffer || generation !== state.playGeneration || !state.playing) return;
-    const sourceRate = changesPitch && !event.maiSound ? speed : 1;
-    const divisor = changesPitch || event.maiSound ? 1 : speed;
+    const fixedPitch = hasFixedPitch(event);
+    const sourceRate = changesPitch && !fixedPitch ? speed : 1;
+    const divisor = changesPitch || fixedPitch ? 1 : speed;
     const scheduledTime = state.startAt + event.time / speed;
     const when = Math.max(state.audio.currentTime, scheduledTime);
     const elapsed = Math.max(0, when - scheduledTime) * sourceRate;
@@ -1374,9 +1422,14 @@
       state.maiFxGain.gain.value = 0.75;
       state.maiFxGain.connect(state.gain);
     }
+    const volume = Number.isFinite(event.gain) ? event.gain : 1;
     const destination = event.maiSound ? state.maiFxGain : state.gain;
-    const gain = Number.isFinite(event.gain) && event.gain !== 1 ? state.audio.createGain() : null;
-    if (gain) { gain.gain.value = event.gain; gain.connect(destination); }
+    let gain;
+    if (volume !== 1) {
+      gain = state.audio.createGain();
+      gain.gain.value = volume;
+      gain.connect(destination);
+    }
     source.connect(gain || destination);
     source.onended = () => {
       source.disconnect();
@@ -1392,7 +1445,7 @@
     const generation = state.playGeneration;
     const speed = playbackSpeed();
     const changesPitch = ui.pitchWithSpeed.checked;
-    const groups = ui.keysounds.checked
+    const groups = keySoundsEnabled()
       ? [state.chart.bgmEvents, state.chart.keyEvents]
       : [state.chart.bgmEvents];
     for (const events of groups) {
@@ -1400,9 +1453,9 @@
       const end = upperBoundTime(events, until);
       for (let index = start; index < end; index++) {
         const event = events[index];
-        if (state.scheduled.has(event) || (event.maiSound && event.time < state.audioStartChartTime)) continue;
+        if (state.scheduled.has(event) || (hasFixedPitch(event) && event.time < state.audioStartChartTime)) continue;
         state.scheduled.add(event);
-        getPlaybackBuffer(event.object, event.maiSound).then((buffer) => {
+        getPlaybackBuffer(event.object, hasFixedPitch(event)).then((buffer) => {
           startAudioEvent(event, buffer, generation, speed, changesPitch);
         });
       }
@@ -1416,7 +1469,7 @@
 
     // Reserve the whole group before the first await; the normal scheduling
     // window overlaps the seek point and must not start the same BGM twice.
-    if (ui.keysounds.checked && state.chart.sustainEvents) {
+    if (keySoundsEnabled() && state.chart.sustainEvents) {
       for (const event of state.chart.sustainEvents) {
         if (event.time < atTime && atTime < event.time + event.audioDuration) pastBgm.unshift(event);
       }
@@ -1424,7 +1477,7 @@
     const pending = pastBgm.filter((event) => !state.scheduled.has(event));
     for (const event of pending) state.scheduled.add(event);
     for (const event of pending) {
-      const buffer = await getPlaybackBuffer(event.object, event.maiSound);
+      const buffer = await getPlaybackBuffer(event.object, hasFixedPitch(event));
       if (generation !== state.playGeneration || !state.playing) return;
       startAudioEvent(event, buffer, generation, speed, changesPitch);
     }
@@ -1573,7 +1626,8 @@
     registerHits(state.lastTime, time);
     state.lastTime = time;
     updateBga(time);
-    draw(time, frameTime);
+    const displayTime = state.chart.modeId === "ugc" ? Math.min(endTime, ugcVisualTime(time, frameTime)) : time;
+    draw(displayTime, frameTime);
     if (frameTime - state.lastUiUpdate >= 100) {
       updateNoteCounter(time);
       updateLiveStats(time);
@@ -1618,7 +1672,7 @@
 
   function updateBgaBackdropAvailability(chart = state.chart) {
     const available = chartHasBga(chart);
-    ui.bgaCanvas.closest(".movie-stage").hidden = chart?.modeId === "ugc" && !available;
+    $("bgaPreview").hidden = !available;
     ui.bgaBackdropToggle.hidden = !available;
     ui.bgaBackdropToggle.disabled = !available;
     if (!available && state.bgaBackdrop) setBgaBackdrop(false);
@@ -1650,7 +1704,7 @@
     loadBgaAsset(path, slotName === "layer", Boolean(event?.bmsonLayer)).then((asset) => {
       const wanted = slotName === "base" ? state.bgaWantedBase : state.bgaWantedLayer;
       if (!asset || wanted !== path || state.chart !== chart) return;
-      const currentTime = chart.modeId === "sdvx" ? time : chartTimeNow();
+      const currentTime = chartTimeNow();
       if (asset.kind !== "video") current?.media?.pause();
       const slot = { ...asset, path, eventTime: event.time, mediaOffset: event.mediaOffset || 0 };
       if (slotName === "base") state.bgaBase = slot;
@@ -1746,6 +1800,7 @@
   }
 
   function renderBgaFrame() {
+    if (ui.playerView.hidden || ui.bgaCanvas.parentElement.hidden) return;
     const rect = ui.bgaCanvas.getBoundingClientRect();
     const ratio = Math.min(devicePixelRatio || 1, 1.5);
     const width = Math.max(1, Math.round(rect.width * ratio));
@@ -2049,7 +2104,7 @@
 
   function registerHits(previous, time) {
     // These renderers reconstruct hit effects directly from chart time.
-    if (!state.chart || ["maimai", "sdvx"].includes(state.chart.modeId)) return;
+    if (!state.chart || ["maimai", "sdvx", "ugc"].includes(state.chart.modeId)) return;
     const notes = state.chart.hitNotes;
     const start = upperBoundTime(notes, previous);
     const end = upperBoundTime(notes, time);
@@ -2126,8 +2181,15 @@
   }
 
   function switchView(view) {
-    state.view = view === "inspector" ? "inspector" : "player";
+    const nextView = view === "inspector" ? "inspector" : "player";
+    if (state.view === nextView) return;
+    if (state.view === "inspector") {
+      state.inspectorScroll = { left: ui.inspectorScroller.scrollLeft, top: ui.inspectorScroller.scrollTop };
+      clearMeasureGrid();
+    }
+    state.view = nextView;
     syncViewVisibility();
+    window.scrollTo(0, 0);
     viewButtons.forEach((button) => {
       const active = button.dataset.view === state.view;
       button.classList.toggle("active", active);
@@ -2141,25 +2203,11 @@
     }
   }
 
-  function setSidePanelCollapsed(collapsed) {
-    state.sidePanelCollapsed = collapsed;
-    ui.playerView.classList.toggle("side-collapsed", collapsed);
-    ui.sidePanelToggle.setAttribute("aria-expanded", String(!collapsed));
-    ui.sidePanelToggle.textContent = collapsed ? "Stats" : "Hide";
-    ui.sidePanelToggle.title = collapsed ? "Show KPS and notes radar" : "Hide KPS and notes radar";
-    requestAnimationFrame(() => {
-      syncCanvasSize();
-      draw(state.pausedAt);
-      renderPlayerRadar();
-    });
-  }
-
   function setBgaBackdrop(enabled) {
     if (enabled && !chartHasBga(state.chart)) return;
     state.bgaBackdrop = enabled;
     state.bgaBackdropLastUpdate = -Infinity;
     ui.playerView.classList.toggle("bga-backdrop", enabled);
-    ui.bgaBackdropToggle.classList.toggle("active", enabled);
     ui.bgaBackdropToggle.setAttribute("aria-pressed", String(enabled));
     ui.bgaBackdropToggle.title = enabled
       ? "Show BGA in side panel"
@@ -2286,9 +2334,9 @@
       const row = document.createElement("div");
       row.className = "lane-stat";
       const label = document.createElement("span");
-      label.textContent = state.chart?.modeId === "sdvx" ? ["BT-A","BT-B","BT-C","BT-D","FX-L","FX-R","VOL-L","VOL-R"][lane] : state.chart?.modeId === "maimai" && lane === 8 ? "C" : state.chart?.hasScratch !== false && (lane === 0 || (counts.length === 16 && lane === 15))
+      label.textContent = state.chart?.mode?.inspectorLaneLabel?.(lane) ?? (state.chart?.modeId === "sdvx" ? ["BT-A","BT-B","BT-C","BT-D","FX-L","FX-R","VOL-L","VOL-R"][lane] : state.chart?.modeId === "maimai" && lane === 8 ? "C" : state.chart?.hasScratch !== false && (lane === 0 || (counts.length === 16 && lane === 15))
         ? "SC"
-        : String(state.chart?.hasScratch === false ? lane + 1 : counts.length === 16 && lane >= 8 ? lane - 7 : lane);
+        : String(state.chart?.hasScratch === false ? lane + 1 : counts.length === 16 && lane >= 8 ? lane - 7 : lane));
       const meter = document.createElement("span");
       meter.className = "lane-meter";
       const fill = document.createElement("i");
@@ -2301,6 +2349,7 @@
     });
   }
 
+  const densityPlotLeft = 28, densityPlotRight = 10;
   let densityCache;
   function renderDensityGraph(chart) {
     const canvas = ui.densityGraph;
@@ -2325,8 +2374,8 @@
     const width = cssWidth;
     const height = cssHeight;
     const duration = Math.max(0.001, chart.duration || 0);
-    const plotLeft = 28;
-    const plotRight = width - 10;
+    const plotLeft = densityPlotLeft;
+    const plotRight = width - densityPlotRight;
     const plotTop = 8;
     const plotBottom = height - 20;
     const plotWidth = Math.max(1, plotRight - plotLeft);
@@ -2456,8 +2505,8 @@
     const pixelRatio = Math.max(1, window.devicePixelRatio || 1);
     const width = Math.max(1, Math.round(canvas.clientWidth));
     const height = Math.max(1, Math.round(canvas.clientHeight));
-    const plotLeft = 28;
-    const plotRight = width - 10;
+    const plotLeft = densityPlotLeft;
+    const plotRight = width - densityPlotRight;
     const plotTop = 8;
     const plotBottom = height - 20;
     const x = Math.max(plotLeft, Math.min(plotRight, plotLeft + time / Math.max(0.001, chart.duration) * (plotRight - plotLeft)));
@@ -2592,6 +2641,9 @@
   function clearMeasureGrid() {
     measureObserver?.disconnect();
     measureObserver = null;
+    for (const canvas of ui.measureGrid.querySelectorAll("canvas")) {
+      if (canvas.width) canvas.width = 0;
+    }
     ui.measureGrid.replaceChildren();
   }
 
@@ -2621,7 +2673,7 @@
           canvas.height = 348;
           drawMeasure(canvas, chart, measure, groups[measure]);
         }
-      }, { root: $("inspectorScroller"), rootMargin: "180px" });
+      }, { root: ui.inspectorScroller, rootMargin: "180px" });
     }
     state.followedMeasure = -1;
     for (let start = 0; start < measureCount; start += measuresPerColumn) {
@@ -2663,6 +2715,12 @@
       }
       ui.measureGrid.append(column);
     }
+    if (state.inspectorScroll && !ui.inspectorFollow.checked) {
+      const { left, top } = state.inspectorScroll;
+      ui.inspectorScroller.scrollLeft = left;
+      ui.inspectorScroller.scrollTop = top;
+    }
+    state.inspectorScroll = null;
     updateInspectorCurrent();
   }
 
@@ -2769,7 +2827,16 @@
     renderDensityGraph(state.chart);
     if (ui.inspectorFollow.checked && state.followedMeasure !== measure) {
       state.followedMeasure = measure;
-      card?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+      if (card) {
+        const scroller = ui.inspectorScroller;
+        const viewport = scroller.getBoundingClientRect();
+        const rect = card.getBoundingClientRect();
+        scroller.scrollBy({
+          left: rect.left + rect.width / 2 - viewport.left - scroller.clientWidth / 2,
+          top: rect.top + rect.height / 2 - viewport.top - scroller.clientHeight / 2,
+          behavior: "smooth"
+        });
+      }
     }
   }
 
@@ -2796,13 +2863,17 @@
   function syncCanvasSize() {
     const ratio = Math.min(devicePixelRatio || 1, 1.5);
     const rect = ui.canvas.getBoundingClientRect();
+    if (!(rect.width > 0 && rect.height > 0)) return false;
     const width = Math.floor(rect.width * ratio), height = Math.floor(rect.height * ratio);
-    if (ui.canvas.width !== width || ui.canvas.height !== height) {
+    const resized = ui.canvas.width !== width || ui.canvas.height !== height;
+    const layoutChanged = state.canvasWidth !== rect.width || state.canvasHeight !== rect.height;
+    if (resized) {
       ui.canvas.width = width; ui.canvas.height = height;
     }
     state.canvasWidth = rect.width;
     state.canvasHeight = rect.height;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    return resized || layoutChanged;
   }
 
   function drawLaneReadout(chart, time, playLeft, playRight, judgeY, width, height) {
@@ -2881,7 +2952,7 @@
     // Playback and media callbacks must not overwrite an active scrub preview.
     if (state.seeking && state.seekPreview !== null) time = state.seekPreview;
     const width = state.canvasWidth, height = state.canvasHeight;
-    if (state.view === "inspector" || !(width > 0 && height > 0)) return;
+    if (ui.playerView.hidden || !(width > 0 && height > 0)) return;
     const chart = state.chart;
     if (chart?.modeId === "maimai" && MaiMachine.frame(chart, time)) return;
     const ownStage = chart?.modeId === "ugc" || chart?.modeId === "maimai";
@@ -2893,6 +2964,7 @@
       ctx.fillRect(0, 0, width, height);
     }
     if (chart?.mode?.drawPlayfield) {
+      const background = state.bgaBase?.kind === "video" ? state.bgaBase.media : state.bgaBase?.source;
       state.effects = state.effects.filter((effect) => time - effect.started < HIT_EFFECT_DURATION);
       chart.mode.drawPlayfield({
         context: ctx,
@@ -2907,11 +2979,11 @@
         hitEffectsEnabled: ui.hitEffects.checked,
         ...(chart.modeId === "maimai" ? maiFieldSettings() : {}),
         ...(chart.modeId === "maimai" && MaiMachine.active() ? {cabinetGlass:true, bottomInset:0, maiExtraInfo:false} : {}),
-        ...(chart.modeId === "sdvx" ? {kshSpeed:Number($("kshSpeed").value), kshCamera:$("kshCamera").checked} : {}),
+        ...(chart.modeId === "sdvx" ? {kshSpeed:Number($("kshSpeed").value), kshCamera:$("kshCamera").checked, kshVisuals:$("kshVisuals").checked} : {}),
         hitEffectDuration: HIT_EFFECT_DURATION,
         frameTime,
         settings: ugcSettings(),
-        maiBackground: state.bgaBase?.kind === "video" ? state.bgaBase.media : state.bgaBase?.source,
+        maiBackground: background,
         jacket: state.playbackJacket,
         hasBackdrop,
         laneDarkness: Number(ui.laneDarkness.value) / 100,
@@ -3132,20 +3204,24 @@
   function ugcSettings() {
     return {
       noteSpeed: Number(ui.ugcSpeed.value),
+      playbackRate: playbackSpeed(),
       mirror: ui.ugcMirror.checked,
       divisions: Number(ui.ugcLines.value),
       color: Number(ui.ugcColor.value),
       scale: Number(ui.ugcScale.value) / 100,
-      visualDelay: Number(ui.ugcOffset.value) / 1000
+      visualDelay: Number(ui.ugcOffset.value) / 1000,
+      combo: ui.ugcCombo.checked,
+      comboBrightness: Number(ui.ugcComboBrightness.value) / 100
     };
   }
 
   function bindUgcSettings() {
+    const combo = ui.ugcCombo, brightness = ui.ugcComboBrightness;
     const fields = [
       [ui.ugcSpeed, ui.ugcSpeedValue, ""],
       [ui.ugcScale, ui.ugcScaleValue, "%"],
       [ui.ugcOffset, ui.ugcOffsetValue, "ms"],
-      [ui.ugcMirror], [ui.ugcLines], [ui.ugcColor]
+      [ui.ugcMirror], [ui.ugcLines], [ui.ugcColor], [combo], [brightness, $("ugcComboBrightnessValue"), "%"]
     ];
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("vsrg-ugc-settings-v1")) || {}; } catch { /* Storage may be unavailable. */ }
@@ -3158,6 +3234,7 @@
         } else input.value = String(clamp(Number(value), Number(input.min), Number(input.max)));
       }
       const update = () => {
+        if (input === combo) brightness.disabled = !combo.checked;
         if (output) output.value = input === ui.ugcSpeed ? (Number(input.value) === 20 ? "Sonic" : Number(input.value).toFixed(2)) : `${input.value}${suffix}`;
         const values = Object.fromEntries(fields.map(([field]) => [field.id, field.type === "checkbox" ? field.checked : field.value]));
         try { localStorage.setItem("vsrg-ugc-settings-v1", JSON.stringify(values)); } catch { /* Playback works without storage. */ }
@@ -3167,6 +3244,7 @@
       if (output) output.value = input === ui.ugcSpeed ? (Number(input.value) === 20 ? "Sonic" : Number(input.value).toFixed(2)) : `${input.value}${suffix}`;
       input.addEventListener("input", update);
     }
+    brightness.disabled = !combo.checked;
   }
 
   function restartPlaybackForAudioChange() {
@@ -3211,7 +3289,7 @@
     bindRange(kshSpeed, $("kshSpeedValue"), "", () => {
       localStorage.setItem("vsrg-ksh-speed", kshSpeed.value); draw(chartTimeNow());
     });
-    for (const id of ["kshCamera", "kshFx"]) {
+    for (const id of ["kshCamera", "kshFx", "kshVisuals"]) {
       const input = $(id);
       input.checked = localStorage.getItem("vsrg-" + id) !== "off";
       input.addEventListener("change", () => {
@@ -3306,7 +3384,6 @@
       if (event.code === "Escape") setOpenMenu(false);
     });
     window.addEventListener("stepmaniaSkinLoaded", () => draw(chartTimeNow()));
-    ui.sidePanelToggle.addEventListener("click", () => setSidePanelCollapsed(!state.sidePanelCollapsed));
     for (const input of [ui.files, ui.folder]) {
       input.addEventListener("change", async () => {
         const selection = Array.from(input.files);
@@ -3318,6 +3395,12 @@
     ui.play.addEventListener("click", () => state.playing || state.starting ? pause() : play());
     ui.stop.addEventListener("click", () => MaiMachine.active() ? MaiMachine.returnToSelect() : stop());
     ui.bgaBackdropToggle.addEventListener("click", () => setBgaBackdrop(!state.bgaBackdrop));
+    document.querySelector(".settings-jump").addEventListener("click", (event) => {
+      event.preventDefault();
+      const settings = $("playerSettings");
+      settings.focus({ preventScroll: true });
+      settings.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    });
     viewButtons.forEach((button) => {
       button.addEventListener("click", () => switchView(button.dataset.view));
     });
@@ -3333,8 +3416,10 @@
     });
     ui.densityGraph.addEventListener("click", async (event) => {
       if (!state.chart) return;
-      const bounds = ui.densityGraph.getBoundingClientRect();
-      const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left) / Math.max(1, bounds.width)));
+      const canvas = ui.densityGraph;
+      const plotWidth = Math.max(1, canvas.clientWidth - densityPlotLeft - densityPlotRight);
+      const plotX = event.clientX - canvas.getBoundingClientRect().left - canvas.clientLeft - densityPlotLeft;
+      const ratio = clamp(plotX / plotWidth, 0, 1);
       await seekTo(ratio * state.chart.duration);
       if (!state.playing) await play();
     });
@@ -3390,10 +3475,8 @@
       });
     });
 
-    ui.sudden.addEventListener("click", () => {
-      state.suddenEnabled = !state.suddenEnabled;
-      ui.sudden.classList.toggle("active", state.suddenEnabled);
-      ui.sudden.setAttribute("aria-pressed", String(state.suddenEnabled));
+    ui.sudden.addEventListener("change", () => {
+      state.suddenEnabled = ui.sudden.checked;
       ui.suddenAmount.disabled = !state.suddenEnabled;
       updateTempoDisplay();
       draw(state.pausedAt);
@@ -3456,7 +3539,7 @@
       const target = event.target;
       if (target instanceof HTMLElement && (
         target.isContentEditable ||
-        /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(target.tagName)
+        target.closest("input, select, textarea, button, summary")
       )) return;
       if (!state.chart) return;
 
@@ -3509,19 +3592,25 @@
     localStorage.removeItem("bms-player-theme");
     refreshPalette();
 
-    const canvasObserver = new ResizeObserver(() => {
-      syncCanvasSize();
-      draw(state.pausedAt);
-      renderPlayerRadar();
+    const canvasObserver = new ResizeObserver((entries) => {
+      for (const { target } of entries) {
+        if (target === ui.densityGraph) {
+          if (state.chart && state.view === "inspector" && target.clientWidth) renderDensityGraph(state.chart);
+        } else if (target === ui.playerNotesRadar) {
+          if (target.clientWidth) renderPlayerRadar();
+        } else if (syncCanvasSize()) {
+          draw(state.pausedAt);
+        }
+      }
     });
     canvasObserver.observe(ui.canvas);
+    canvasObserver.observe(ui.densityGraph);
+    canvasObserver.observe(ui.playerNotesRadar);
 
     syncCanvasSize();
     updateLaneArrangement();
     updateScrollControls();
-    setSidePanelCollapsed(true);
     setBgaBackdrop(false);
-    renderPlayerRadar();
     ui.status.textContent += supportsHevc() ? " HEVC is available." : " HEVC is unavailable; compatible video fallbacks will be tried.";
   }
 

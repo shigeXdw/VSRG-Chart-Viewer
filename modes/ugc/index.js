@@ -358,11 +358,12 @@
       bgaEvents.push({ time: 0, beat: 0, channel: "04", object: "ugc-bg" });
     }
     const difficultyIndex = Math.max(0, Math.min(5, Math.floor(Number(headers.DIFF) || 0))), style = DIFFICULTIES[difficultyIndex];
+    const designer = headers.DESIGN || headers.DESIGNER || "";
     return {
       name, format, jacket: headers.JACKET || "", header: {
-        TITLE: headers.TITLE || name, ARTIST: headers.ARTIST || "", SUBARTIST: headers.DESIGN ? `charted by ${headers.DESIGN}` : "",
+        TITLE: headers.TITLE || name, ARTIST: headers.ARTIST || "", SUBARTIST: designer ? `charted by ${designer}` : "",
         GENRE: headers.GENRE || "UGC", PLAYLEVEL: headers.LEVEL || headers.CONST || "--", BPM: String(firstBpm),
-        DIFFICULTY: String(difficultyIndex), UGC_DIFFICULTY: style[0], UGC_COLOR: style[1],
+        DIFFICULTY: String(difficultyIndex), UGC_DIFFICULTY: style[0], UGC_COLOR: style[1], UGC_DESIGNER: designer,
         UGC_WEATTR: difficultyIndex === 4 ? headers.WEATTR || "—" : ""
       },
       base, resolution, mainTimeline, leadInSeconds, flags, warnings,
@@ -370,11 +371,42 @@
       wav, bmp, events: [...notes, ...bgmEvents], playable: notes, longNotes: notes.filter((note) => note.longStart), paths,
       bpmChanges: bpmChanges.map((change) => ({ ...change, beat: change.tick / resolution })),
       speedChanges: parsedSpeedChanges, noteSpeedChanges, timelinePosition, timelineSeconds, noteDistance, visibleUntil,
+      scrollSpeedChanges: scrollWarningChanges(timelineChanges, mainTimeline, notes, paths, tickToSeconds),
       duration: tickToSeconds(maximumTick) + 2, lanes: 16, fieldUnits: 16, hasScratch: false,
       beatToSeconds: (beat) => tickToSeconds(beat * resolution), secondsToBeat: (time) => secondsToTick(time) / resolution,
       measureStarts, hitNotes, displayNotes: notes, bgmEvents, keyEvents: [], bgaEvents, layerEvents: [], poorEvents: [],
       noteCount: hitNotes.length, explicitClicks, ugc: true
     };
+  }
+
+  function scrollWarningChanges(timelines, mainTimeline, notes, paths, tickToSeconds) {
+    const changing = new Map();
+    for (const [id, rows] of timelines) {
+      const changes = rows.filter((row, index) => index === 0 || row.speed !== rows[index - 1].speed);
+      if (changes.length > 1) changing.set(id, changes);
+    }
+    if (!changing.size) return [];
+
+    // Prefer the main stream when it changes. Otherwise follow the changing
+    // stream used by the most chart objects, ignoring unused authored streams.
+    let selected = changing.get(mainTimeline);
+    if (!selected) {
+      const usage = new Map();
+      const count = ({ timeline }) => {
+        if (changing.has(timeline)) usage.set(timeline, (usage.get(timeline) || 0) + 1);
+      };
+      for (const note of notes) count(note);
+      for (const { points } of paths) {
+        for (let i = 1; i < points.length; i++) count(points[i]);
+      }
+      let mostUsed = 0;
+      for (const [id, count] of usage) {
+        if (count <= mostUsed) continue;
+        mostUsed = count;
+        selected = changing.get(id);
+      }
+    }
+    return selected?.map(({ tick, speed }) => ({ time: tickToSeconds(tick), speed })) || [];
   }
 
   function fillPolygon(context, points, fill) {

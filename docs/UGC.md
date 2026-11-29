@@ -18,6 +18,7 @@ The reader supports Ched tap, EX, flick, damage, hold, slide, directional AIR an
 | Line color | Chart `FLDCOL`, or an explicit color. |
 | Field scale | 50–100%; adapts projection to the available playback canvas. |
 | Visual delay | −300 to +300 ms. Positive values draw notes and effects later relative to audio; song timing stays unchanged. |
+| Show combo | Projects the autoplay combo onto the lane. Mines are excluded. Adjust visibility with **Combo brightness**. |
 
 These controls replace the generic lane width, note thickness and IIDX scroll controls while a UGC chart is selected. Settings persist under `vsrg-ugc-settings-v1` in local storage. Lane darkness, hit-effect visibility and the existing media controls remain available.
 
@@ -48,7 +49,7 @@ The measure grid uses authored beats, samples curved slides and includes AIR act
 
 This is an autoplay viewer, not a playable game or a pixel-perfect recreation. Procedural textures, palette shades, particles, HUD and stage artwork approximate the presentation. The HUD counts represented judgment events; it does not emulate native score, gauge or sustain-combo scoring.
 
-Extended `SPDDEF` / `SPDFLD` speed profiles and external `BGSCENE` / `FLDSCENE` 3D scenes are not implemented. The parser records warnings for those commands. Count-in timing is supported, but native guide-click audio and judgment sound assets are not synthesized. Browser codec restrictions still apply; pitch-preserving speed changes use a basic overlap-add algorithm and can introduce artifacts.
+Extended `SPDDEF` / `SPDFLD` speed profiles and external `BGSCENE` / `FLDSCENE` 3D scenes are not implemented. The parser records warnings for those commands. The transport includes count-in timing. Browser codec restrictions apply to media playback. Pitch-preserving speed changes use a basic overlap-add algorithm.
 
 Pathological curves have bounded sampling work. A chart-wide limit of 250,000 generated AIR-CRUSH ticks prevents unbounded expansion and produces a parser warning when exceeded.
 

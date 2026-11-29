@@ -14,7 +14,7 @@ Autoplay rhythm game charts in your browser with music, keysounds and background
 | StepMania / Etterna | Umiguri / SUS | SOUND VOLTEX / K-Shoot MANIA |
 | --- | --- | --- |
 | ![StepMania arrows approaching the receptors](docs/images/stepmania.gif) | ![Umiguri slides and AIR notes](docs/images/ugc.gif) | ![BT notes, FX holds and crossing lasers](docs/images/sdvx.gif) |
-| Open dance-single or dance-double `.sm` and `.ssc` charts. Follow the chart’s BPM changes, stops, and scroll reversals, or choose fixed-speed scrolling. [Modchart guide](docs/STEPMANIA.md) | Open `.ugc` or `.sus` charts to follow slides and AIR notes on the 16-lane field. Point to a note in the inspector to see its type, direction, and lanes. [Format guide](docs/UGC.md) | Open a USC or K-Shoot MANIA song folder or ZIP with its `.ksh` charts and audio. Follow BT notes, FX holds, and laser slams with the built-in view or a local USC skin. [Format guide](docs/SOUND-VOLTEX.md) |
+| Open dance-single or dance-double `.sm` and `.ssc` charts. Follow the chart’s BPM changes, stops, and scroll reversals, or choose fixed-speed scrolling. [Modchart guide](docs/STEPMANIA.md) | Open `.ugc` or `.sus` charts to follow slides and AIR notes on the 16-lane field. Point to a note in the inspector to see its type, direction, and lanes. [Format guide](docs/UGC.md) | Open a USC or K-Shoot MANIA song folder or ZIP with its `.ksh` charts and audio. Follow BT notes, FX holds, and laser slams. Compatible USC packs can also supply animated backgrounds and foreground effects. [Format guide](docs/SOUND-VOLTEX.md) |
 
 ## Playback and inspection
 

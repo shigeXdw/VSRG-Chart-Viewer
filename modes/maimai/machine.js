@@ -716,7 +716,7 @@
           e.altKey ||
           e.metaKey ||
           document.querySelector("dialog[open]") ||
-          e.target.closest?.("input,select,textarea,[contenteditable=true],button:not(.machine-key)")
+          e.target.closest?.("input,select,textarea,summary,[contenteditable=true],button:not(.machine-key)")
         )
           return;
         if (phase === "playing") {

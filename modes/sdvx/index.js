@@ -16,9 +16,12 @@
       } else text = await file.text();
       const chart = KshChart.parse(text, file.name, context);
       KshAudio.prepare(chart);
+      await window.KshChartEffects?.prepare(chart, context?.files);
       return chart;
     },
-    drawPlayfield: KshField.drawPlayfield,
+    drawPlayfield: options => window.KshChartEffects
+      ? window.KshChartEffects.draw(options, KshField.drawPlayfield)
+      : KshField.drawPlayfield(options),
     drawMeasure: KshField.drawMeasure,
     playbackBuffer: KshAudio.playbackBuffer,
     synthesizeSound: KshAudio.synthesizeSound,

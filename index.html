@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VSRG Chart Viewer</title>
-  <link rel="stylesheet" href="styles.css?v=49">
-  <link rel="stylesheet" href="modes/maimai/machine.css?v=17">
+  <link rel="stylesheet" href="styles.css?v=56">
+  <link rel="stylesheet" href="modes/maimai/machine.css?v=18">
   <link rel="stylesheet" href="assets/maimai-ui/themes.css?v=1">
   <link rel="stylesheet" href="modes/maimai/machine-sprites.css?v=6">
 </head>
@@ -70,7 +70,7 @@
   <main id="startView" class="start-view">
     <section aria-labelledby="startTitle">
       <h1 id="startTitle">Open a chart</h1>
-      <p>Choose a folder with the chart and its media, or open individual files or ZIP, OSZ, and AstroDX packs.</p>
+      <p>Choose a folder with the chart and its media, or open individual files or ZIP, OSZ, AstroDX, and PHZ packs.</p>
       <div class="start-actions">
         <button id="startFolder" type="button">Open folder</button>
         <button id="startFiles" type="button">Open files</button>
@@ -80,7 +80,7 @@
     </section>
   </main>
 
-  <main id="playerView" class="workspace app-view side-collapsed" hidden>
+  <main id="playerView" class="workspace app-view" hidden>
     <section class="playfield-panel">
       <canvas id="playfield"></canvas>
       <section id="maiMachine" hidden aria-label="maimai machine">
@@ -151,239 +151,181 @@
     </section>
 
     <aside id="playerSidePanel" class="side-panel">
-      <div class="movie-stage">
-        <canvas id="bgaCanvas"></canvas>
-        <video id="bga" muted playsinline></video>
-        <video id="bgaLayerVideo" muted playsinline></video>
-        <div id="moviePlaceholder">NO BGA</div>
-      </div>
-      <section class="song-info">
-        <div class="title-row">
-          <div>
-            <span id="genre">VSRG</span>
-            <h1 id="title">Choose a VSRG chart folder</h1>
-            <p id="artist">Local files stay on your device</p>
-          </div>
-          <span id="difficulty" class="difficulty">--</span>
+      <div class="sidebar-content">
+        <div class="side-panel-actions">
+          <button id="bgaBackdropToggle" class="bga-backdrop-toggle" type="button" aria-pressed="false" aria-controls="bgaPreview" title="Show BGA behind playfield" hidden>BGA backdrop</button>
+          <a class="settings-jump" href="#playerSettings">Settings</a>
         </div>
+        <div id="bgaPreview" class="movie-stage" hidden>
+          <canvas id="bgaCanvas"></canvas>
+          <video id="bga" muted playsinline></video>
+          <video id="bgaLayerVideo" muted playsinline></video>
+          <div id="moviePlaceholder">NO BGA</div>
+        </div>
+        <section class="song-info">
+          <div class="title-row">
+            <div>
+              <span id="genre">VSRG</span>
+              <h1 id="title">Choose a VSRG chart folder</h1>
+              <p id="artist">Local files stay on your device</p>
+            </div>
+            <span id="difficulty" class="difficulty">--</span>
+          </div>
 
-        <dl class="stats">
-          <div><dt>BPM</dt><dd id="bpm">--</dd></div>
-          <div><dt>Notes</dt><dd id="notes">--</dd></div>
-          <div><dt>Time</dt><dd id="time">00:00 / 00:00</dd></div>
-          <div><dt>Base</dt><dd id="base">36</dd></div>
-        </dl>
-      </section>
+          <dl class="stats">
+            <div>
+              <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-7 4 14 3-10 2 3h4"/></svg>BPM</dt>
+              <dd id="bpm">--</dd>
+            </div>
+            <div>
+              <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h3m3 0h10M4 12h6m3 0h7M4 19h2m3 0h11"/></svg>Notes</dt>
+              <dd id="notes">--</dd>
+            </div>
+            <div>
+              <dt><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5h4"/></svg>Time</dt>
+              <dd id="time">00:00 / 00:00</dd>
+            </div>
+            <div>
+              <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></svg>Base</dt>
+              <dd id="base">36</dd>
+            </div>
+          </dl>
+        </section>
 
-      <button id="sidePanelToggle" class="side-panel-toggle" type="button" aria-controls="playerExtras" aria-expanded="false" title="Show KPS and notes radar">Stats</button>
-      <button id="bgaBackdropToggle" class="bga-backdrop-toggle" type="button" aria-pressed="false" title="Show BGA behind playfield">BGA</button>
-      <div id="playerExtras" class="side-extras">
-        <section class="live-stats" aria-label="Live statistics">
-          <div>
+        <section id="playerExtras" class="live-stats" aria-label="Live statistics">
+          <div class="player-radar-card">
+            <span>Notes radar</span>
+            <canvas id="playerNotesRadar" width="180" height="112" role="img" aria-label="Notes radar"></canvas>
+          </div>
+          <div class="live-stat">
             <span>KPS</span>
             <strong id="currentKps">0.0</strong>
           </div>
-          <div>
+          <div class="live-stat">
             <span>Peak KPS</span>
             <strong id="peakKps">0.0</strong>
           </div>
-          <div class="player-radar-card">
-            <span>Notes radar</span>
-            <canvas id="playerNotesRadar" width="180" height="150"></canvas>
-          </div>
         </section>
-      </div>
 
-      <section class="settings">
-          <div id="maiSettings" class="setting-group" hidden>
-            <h2>maimai</h2>
-            <label class="switch-row"><span>Virtual Cabinet mode</span><input id="maiMachineSetting" type="checkbox"><i aria-hidden="true"></i></label>
-            <label class="switch-row"><span>Extra info</span><input id="maiExtraInfo" type="checkbox"><i aria-hidden="true"></i></label>
-            <label><span>Approach speed</span><input id="maiSpeed" type="range" min="1" max="10" step="0.25" value="4"><output id="maiSpeedValue" for="maiSpeed">4</output></label>
-            <label><span>Export camera</span><select id="maiExportCamera">
-              <option value="auto">Current mode · automatic</option>
-              <option value="flat">Playfield · landscape</option>
-              <optgroup label="Cabinet · 1080 × 1920 portrait">
-                <option value="left">Left angle (B)</option><option value="right">Right angle</option><option value="center">Centered station</option>
-              </optgroup>
-              <optgroup label="Cabinet · 1920 × 1080 landscape">
-                <option value="both">Both centered</option><option value="angled">Both angled</option>
-              </optgroup>
-            </select></label>
-            <button id="maiCameraPreview" type="button" hidden>Preview camera</button>
-            <button id="maiExportStart" type="button">Export MP4 · 1080p60</button>
-            <details id="maiDiagnostics" hidden><summary></summary><ul></ul></details>
-          </div>
-          <div id="kshSettings" class="setting-group" hidden>
-            <h2>SOUND VOLTEX</h2>
-            <label><span>Scroll speed</span><input id="kshSpeed" type="range" min="1" max="12" value="4" step="0.25"><output id="kshSpeedValue" for="kshSpeed">4</output></label>
-            <label class="switch-row"><span>Camera effects</span><input id="kshCamera" type="checkbox" checked><i aria-hidden="true"></i></label>
-            <label class="switch-row"><span>Audio effects</span><input id="kshFx" type="checkbox" checked><i aria-hidden="true"></i></label>
-            <div class="ksh-skin-actions"><button type="button" id="kshSkinLoad">Load skin folder</button><button type="button" id="kshSkinReset" hidden>Use standalone</button></div>
-            <small id="kshSkinStatus" role="status">Standalone</small>
-            <input id="kshSkinInput" type="file" webkitdirectory multiple hidden>
-            <details id="kshDiagnostics" hidden><summary></summary><ul></ul></details>
-          </div>
-          <div id="ugcSettings" class="setting-group" hidden>
-            <h2 id="ugcSettingsTitle">UGC</h2>
-            <details id="susDiagnostics" hidden><summary></summary><ul></ul></details>
-            <label title="UGC note speed, from 1 to 20 (Sonic). Chart scroll events still apply.">
-              <span>Note speed</span>
-              <input id="ugcSpeed" type="range" min="1" max="20" value="6" step="0.25">
-              <output id="ugcSpeedValue">6.00</output>
-            </label>
-            <label class="switch-row">
-              <span>Mirror</span>
-              <input id="ugcMirror" type="checkbox">
-              <i aria-hidden="true"></i>
-            </label>
-            <label>
-              <span>Field divisions</span>
-              <select id="ugcLines" aria-label="UGC field divisions">
-                <option value="0">Off</option><option value="2">2</option><option value="4">4</option>
-                <option value="8" selected>8</option><option value="16">16</option>
-              </select>
-              <output>lanes</output>
-            </label>
-            <label>
-              <span>Line color</span>
-              <select id="ugcColor" aria-label="UGC field line color">
-                <option value="-1">Chart</option><option value="0">White</option>
-                <option value="1">Red</option><option value="2">Orange</option>
-                <option value="3">Yellow</option><option value="4">Lime</option>
-                <option value="5">Green</option><option value="6">Teal</option>
-                <option value="7">Blue</option><option value="8">Purple</option>
-              </select>
-              <output></output>
-            </label>
-            <label>
-              <span>Field scale</span>
-              <input id="ugcScale" type="range" min="50" max="100" value="100" step="5">
-              <output id="ugcScaleValue">100%</output>
-            </label>
-            <label title="Positive values draw the chart later relative to the audio. Does not change song timing.">
-              <span>Visual delay</span>
-              <input id="ugcOffset" type="range" min="-300" max="300" value="0" step="5">
-              <output id="ugcOffsetValue">0ms</output>
-            </label>
-          </div>
-          <div class="setting-group">
-            <h2>Scroll</h2>
-            <label>
-              <span>Mode</span>
-              <select id="scrollMode" aria-label="Scroll mode">
-              <option value="iidx" selected>IIDX Floating Hi-Speed</option>
-                <option value="fixed">Fixed px/sec</option>
-              </select>
-              <output id="scrollModeValue" title="Green number (note visibility in milliseconds)">--</output>
-            </label>
-            <label hidden title="Apply supported chart speed scripts in XMod. Fixed px/sec ignores these scripts.">
-              <span>Chart speed scripts</span>
-              <input id="stepmaniaSpeedScripts" type="checkbox" checked>
-              <output id="stepmaniaScriptStatus">SM</output>
-            </label>
-            <details id="smDiagnostics" hidden><summary>Chart diagnostics</summary><ul></ul></details>
-            <label hidden>
-              <span>Direction</span>
-              <select id="stepmaniaScrollDirection" aria-label="StepMania scroll direction">
-                <option value="up" selected>Upscroll</option>
-                <option value="down">Downscroll</option>
-              </select>
-              <output>SM</output>
-            </label>
-            <label hidden>
-              <span>Receptor Column Spacing</span>
-              <input id="stepmaniaColumnSpacing" type="range" min="70" max="120" value="92" step="1" autocomplete="off">
-              <output id="stepmaniaColumnSpacingValue">92%</output>
-            </label>
-            <label>
-              <span id="speedLabel">Hi-Speed</span>
-              <input id="speed" type="range" min="1" max="1999" value="200" step="1">
-              <input id="speedValue" class="number-value" type="number" min="0.01" max="19.99" value="2.00" step="0.01" aria-label="Hi-Speed value">
-            </label>
-          </div>
+        <section id="playerSettings" class="settings" aria-label="Player settings" tabindex="-1">
+          <details id="maiSettings" class="setting-group" open hidden>
+            <summary>maimai <span>Chart display</span></summary>
+            <div class="setting-grid">
+              <label class="switch-row"><span>Virtual Cabinet mode</span><input id="maiMachineSetting" type="checkbox"><i aria-hidden="true"></i></label>
+              <label class="switch-row"><span>Extra info</span><input id="maiExtraInfo" type="checkbox"><i aria-hidden="true"></i></label>
+              <label class="setting-wide"><span>Approach speed</span><input id="maiSpeed" type="range" min="1" max="10" step="0.25" value="4"><output id="maiSpeedValue" for="maiSpeed">4</output></label>
+              <label class="setting-wide">
+                <span>Export camera</span>
+                <select id="maiExportCamera">
+                  <option value="auto">Current mode · automatic</option>
+                  <option value="flat">Playfield · landscape</option>
+                  <optgroup label="Cabinet · 1080 × 1920 portrait">
+                    <option value="left">Left angle (B)</option><option value="right">Right angle</option><option value="center">Centered station</option>
+                  </optgroup>
+                  <optgroup label="Cabinet · 1920 × 1080 landscape">
+                    <option value="both">Both centered</option><option value="angled">Both angled</option>
+                  </optgroup>
+                </select>
+              </label>
+              <button id="maiCameraPreview" type="button" hidden>Preview camera</button>
+              <button id="maiExportStart" type="button">Export MP4 · 1080p60</button>
+              <details id="maiDiagnostics" class="chart-diagnostics setting-wide" hidden><summary></summary><ul></ul></details>
+            </div>
+          </details>
+          <details id="kshSettings" class="setting-group" open hidden>
+            <summary>SOUND VOLTEX <span>Chart display</span></summary>
+            <div class="setting-grid">
+              <label class="switch-row"><span>Camera effects</span><input id="kshCamera" type="checkbox" checked><i aria-hidden="true"></i></label>
+              <label class="switch-row"><span>Chart visuals</span><input id="kshVisuals" type="checkbox" checked><i aria-hidden="true"></i></label>
+              <label class="switch-row"><span>Audio effects</span><input id="kshFx" type="checkbox" checked><i aria-hidden="true"></i></label>
+              <label><span>Scroll speed</span><input id="kshSpeed" type="range" min="1" max="12" value="4" step="0.25"><output id="kshSpeedValue" for="kshSpeed">4</output></label>
+              <button type="button" id="kshSkinLoad">Load skin folder</button>
+              <button type="button" id="kshSkinReset" hidden>Use standalone</button>
+              <small id="kshSkinStatus" class="setting-wide" role="status">Standalone</small>
+              <input id="kshSkinInput" type="file" webkitdirectory multiple hidden>
+              <details id="kshDiagnostics" class="chart-diagnostics setting-wide" hidden><summary></summary><ul></ul></details>
+            </div>
+          </details>
+          <details id="ugcSettings" class="setting-group" open hidden>
+            <summary><strong id="ugcSettingsTitle">UGC</strong> <span>Chart display</span></summary>
+            <div class="setting-grid">
+              <label class="switch-row">
+                <span>Mirror</span>
+                <input id="ugcMirror" type="checkbox">
+                <i aria-hidden="true"></i>
+              </label>
+              <label class="switch-row"><span>Show combo</span><input id="ugcCombo" type="checkbox"><i aria-hidden="true"></i></label>
+              <label>
+                <span>Field divisions</span>
+                <select id="ugcLines" aria-label="UGC field divisions">
+                  <option value="0">Off</option><option value="2">2 lanes</option><option value="4">4 lanes</option>
+                  <option value="8" selected>8 lanes</option><option value="16">16 lanes</option>
+                </select>
+              </label>
+              <label>
+                <span>Line color</span>
+                <select id="ugcColor" aria-label="UGC field line color">
+                  <option value="-1">Chart</option><option value="0">White</option>
+                  <option value="1">Red</option><option value="2">Orange</option>
+                  <option value="3">Yellow</option><option value="4">Lime</option>
+                  <option value="5">Green</option><option value="6">Teal</option>
+                  <option value="7">Blue</option><option value="8">Purple</option>
+                </select>
+              </label>
+              <label title="UGC note speed, from 1 to 20 (Sonic). Chart scroll events still apply.">
+                <span>Note speed</span>
+                <input id="ugcSpeed" type="range" min="1" max="20" value="6" step="0.25">
+                <output id="ugcSpeedValue" for="ugcSpeed">6.00</output>
+              </label>
+              <label>
+                <span>Field scale</span>
+                <input id="ugcScale" type="range" min="50" max="100" value="100" step="5">
+                <output id="ugcScaleValue" for="ugcScale">100%</output>
+              </label>
+              <label title="Positive values draw the chart later relative to the audio. Does not change song timing.">
+                <span>Visual delay</span>
+                <input id="ugcOffset" type="range" min="-300" max="300" value="0" step="5">
+                <output id="ugcOffsetValue" for="ugcOffset">0ms</output>
+              </label>
+              <label><span>Combo brightness</span><input id="ugcComboBrightness" type="range" min="0" max="100" value="65" step="5"><output id="ugcComboBrightnessValue" for="ugcComboBrightness">65%</output></label>
+              <details id="susDiagnostics" class="chart-diagnostics setting-wide" hidden><summary></summary><ul></ul></details>
+            </div>
+          </details>
+          <details id="scrollSettings" class="setting-group" open>
+            <summary>Scroll</summary>
+            <div class="setting-grid">
+              <label class="switch-row setting-wide" hidden title="Apply supported chart speed scripts in XMod. Fixed px/sec ignores these scripts.">
+                <span>Chart speed scripts <small id="stepmaniaScriptStatus"></small></span>
+                <input id="stepmaniaSpeedScripts" type="checkbox" checked>
+                <i aria-hidden="true"></i>
+              </label>
+              <label>
+                <span>Mode</span>
+                <select id="scrollMode" aria-label="Scroll mode">
+                  <option value="iidx" selected>IIDX Floating Hi-Speed</option>
+                  <option value="fixed">Fixed px/sec</option>
+                </select>
+                <output id="scrollModeValue" for="scrollMode" title="Green number (note visibility in milliseconds)">--</output>
+              </label>
+              <label hidden>
+                <span>Direction</span>
+                <select id="stepmaniaScrollDirection" aria-label="StepMania scroll direction">
+                  <option value="up" selected>Upscroll</option>
+                  <option value="down">Downscroll</option>
+                </select>
+              </label>
+              <label>
+                <span id="speedLabel">Hi-Speed</span>
+                <input id="speed" type="range" min="1" max="1999" value="200" step="1">
+                <input id="speedValue" class="number-value" type="number" min="0.01" max="19.99" value="2.00" step="0.01" aria-label="Hi-Speed value">
+              </label>
+              <details id="smDiagnostics" class="chart-diagnostics setting-wide" hidden><summary></summary><ul></ul></details>
+            </div>
+          </details>
 
-          <div id="maiPlayfield" class="setting-group" hidden>
-            <h2>Playfield</h2>
-            <label><span>Background blur</span><input id="maiBlur" type="range" min="0" max="12" value="0"><output id="maiBlurValue" for="maiBlur">0px</output></label>
-            <label><span>Background darkness</span><input id="maiDarkness" type="range" min="0" max="100" value="82"><output id="maiDarknessValue" for="maiDarkness">82%</output></label>
-            <label><span>Sensor visibility</span><input id="maiSensors" type="range" min="0" max="100" value="29"><output id="maiSensorsValue" for="maiSensors">29%</output></label>
-            <label><span>Combo opacity</span><input id="maiComboOpacity" type="range" min="0" max="100" value="15"><output id="maiComboOpacityValue" for="maiComboOpacity">15%</output></label>
-            <label class="switch-row"><span>Hit effects</span><input id="maiEffects" type="checkbox"><i aria-hidden="true"></i></label>
-          </div>
-          <div class="setting-group">
-            <h2>Playfield</h2>
-            <div class="mod-control">
-              <span>Lane mod</span>
-              <div class="mod-buttons" role="group" aria-label="Lane modifier">
-                <button type="button" class="mod-button active" data-mod="normal">Normal</button>
-                <button type="button" class="mod-button" data-mod="mirror">Mirror</button>
-                <button type="button" class="mod-button" data-mod="random">Random</button>
-                <button type="button" class="mod-button" data-mod="rrandom">R-Random</button>
-                <button type="button" class="mod-button" data-mod="srandom">S-Random</button>
-              </div>
-            </div>
-            <div id="laneArrangement" class="lane-arrangement">
-              <span>1P</span>
-              <output id="laneArrangement1">1 2 3 4 5 6 7</output>
-              <span id="laneArrangement2Label" hidden>2P</span>
-              <output id="laneArrangement2" hidden>1 2 3 4 5 6 7</output>
-            </div>
-            <div class="sudden-control">
-              <button id="suddenButton" type="button" class="option-button" aria-pressed="false">SUDDEN+</button>
-              <input id="suddenAmount" type="range" min="5" max="80" value="35" step="1" disabled>
-              <output id="suddenAmountValue">35%</output>
-            </div>
-            <label>
-              <span>Columns</span>
-              <input id="columnWidth" type="range" min="70" max="150" value="80" step="5" autocomplete="off">
-              <output id="columnWidthValue">80%</output>
-            </label>
-            <label>
-              <span>Scratch</span>
-              <input id="scratchWidth" type="range" min="110" max="220" value="155" step="5" autocomplete="off">
-              <output id="scratchWidthValue">155%</output>
-            </label>
-            <label>
-              <span>Note thickness</span>
-              <input id="noteThickness" type="range" min="4" max="18" value="8" step="1">
-              <output id="noteThicknessValue">8px</output>
-            </label>
-            <label>
-              <span>BGA blur</span>
-              <input id="bgaBlur" type="range" min="0" max="12" value="4" step="1">
-              <output id="bgaBlurValue">4px</output>
-            </label>
-            <label>
-              <span>BGA darkness</span>
-              <input id="bgaDarkness" type="range" min="0" max="85" value="48" step="1">
-              <output id="bgaDarknessValue">48%</output>
-            </label>
-            <label>
-              <span>Lane darkness</span>
-              <input id="laneDarkness" type="range" min="30" max="95" value="72" step="1">
-              <output id="laneDarknessValue">72%</output>
-            </label>
-            <label class="switch-row">
-              <span>Hit effects</span>
-              <input id="hitEffects" type="checkbox" checked>
-              <i aria-hidden="true"></i>
-            </label>
-          </div>
-
-          <div class="setting-group">
-            <h2>Playback</h2>
-            <label class="speed-row">
-              <span>Song speed</span>
-              <input id="songSpeed" type="range" min="50" max="200" value="100" step="5" autocomplete="off">
-              <input id="songSpeedValue" class="number-value" type="number" min="50" max="200" value="100" step="1" aria-label="Song speed percentage">
-            </label>
-            <label>
-              <span>Volume</span>
-              <input id="volume" type="range" min="0" max="1" value="0.8" step="0.05">
-              <output id="volumeValue">80%</output>
-            </label>
-            <div class="switches">
+          <details class="setting-group" open>
+            <summary>Playback &amp; Audio</summary>
+            <div class="setting-grid">
               <label class="switch-row">
                 <span>Pitch with speed</span>
                 <input id="pitchWithSpeed" type="checkbox" autocomplete="off">
@@ -394,11 +336,103 @@
                 <input id="keysounds" type="checkbox" checked>
                 <i aria-hidden="true"></i>
               </label>
+              <label>
+                <span>Song speed</span>
+                <input id="songSpeed" type="range" min="50" max="200" value="100" step="5" autocomplete="off">
+                <input id="songSpeedValue" class="number-value" type="number" min="50" max="200" value="100" step="1" aria-label="Song speed percentage">
+              </label>
+              <label>
+                <span>Volume</span>
+                <input id="volume" type="range" min="0" max="1" value="0.8" step="0.05">
+                <output id="volumeValue" for="volume">80%</output>
+              </label>
             </div>
-          </div>
+          </details>
 
-      </section>
+          <details id="maiPlayfield" class="setting-group" open hidden>
+            <summary>Playfield</summary>
+            <div class="setting-grid">
+              <label class="switch-row setting-wide"><span>Hit effects</span><input id="maiEffects" type="checkbox"><i aria-hidden="true"></i></label>
+              <label><span>Background blur</span><input id="maiBlur" type="range" min="0" max="12" value="0"><output id="maiBlurValue" for="maiBlur">0px</output></label>
+              <label><span>Background darkness</span><input id="maiDarkness" type="range" min="0" max="100" value="82"><output id="maiDarknessValue" for="maiDarkness">82%</output></label>
+              <label><span>Sensor visibility</span><input id="maiSensors" type="range" min="0" max="100" value="29"><output id="maiSensorsValue" for="maiSensors">29%</output></label>
+              <label><span>Combo opacity</span><input id="maiComboOpacity" type="range" min="0" max="100" value="15"><output id="maiComboOpacityValue" for="maiComboOpacity">15%</output></label>
+            </div>
+          </details>
+          <details id="sharedPlayfield" class="setting-group" open>
+            <summary>Playfield</summary>
+            <div class="setting-grid">
+              <label class="switch-row">
+                <span>Hit effects</span>
+                <input id="hitEffects" type="checkbox" checked>
+                <i aria-hidden="true"></i>
+              </label>
+              <label class="switch-row">
+                <span>SUDDEN+</span>
+                <input id="suddenButton" type="checkbox" autocomplete="off">
+                <i aria-hidden="true"></i>
+              </label>
+              <div class="mod-control setting-wide">
+                <span>Lane mod</span>
+                <div class="mod-buttons" role="group" aria-label="Lane modifier">
+                  <button type="button" class="mod-button active" data-mod="normal">Normal</button>
+                  <button type="button" class="mod-button" data-mod="mirror">Mirror</button>
+                  <button type="button" class="mod-button" data-mod="random">Random</button>
+                  <button type="button" class="mod-button" data-mod="rrandom">R-Random</button>
+                  <button type="button" class="mod-button" data-mod="srandom">S-Random</button>
+                </div>
+              </div>
+              <div id="laneArrangement" class="lane-arrangement setting-wide">
+                <span>1P</span>
+                <output id="laneArrangement1">1 2 3 4 5 6 7</output>
+                <span id="laneArrangement2Label" hidden>2P</span>
+                <output id="laneArrangement2" hidden>1 2 3 4 5 6 7</output>
+              </div>
+              <label>
+                <span>SUDDEN+ amount</span>
+                <input id="suddenAmount" type="range" min="5" max="80" value="35" step="1" disabled>
+                <output id="suddenAmountValue" for="suddenAmount">35%</output>
+              </label>
+              <label hidden>
+                <span>Receptor spacing</span>
+                <input id="stepmaniaColumnSpacing" type="range" min="70" max="120" value="92" step="1" autocomplete="off">
+                <output id="stepmaniaColumnSpacingValue" for="stepmaniaColumnSpacing">92%</output>
+              </label>
+              <label>
+                <span>Columns</span>
+                <input id="columnWidth" type="range" min="70" max="150" value="80" step="5" autocomplete="off">
+                <output id="columnWidthValue" for="columnWidth">80%</output>
+              </label>
+              <label>
+                <span>Scratch</span>
+                <input id="scratchWidth" type="range" min="110" max="220" value="155" step="5" autocomplete="off">
+                <output id="scratchWidthValue" for="scratchWidth">155%</output>
+              </label>
+              <label>
+                <span>Note thickness</span>
+                <input id="noteThickness" type="range" min="4" max="18" value="8" step="1">
+                <output id="noteThicknessValue" for="noteThickness">8px</output>
+              </label>
+              <label>
+                <span>BGA blur</span>
+                <input id="bgaBlur" type="range" min="0" max="12" value="4" step="1">
+                <output id="bgaBlurValue" for="bgaBlur">4px</output>
+              </label>
+              <label>
+                <span>BGA darkness</span>
+                <input id="bgaDarkness" type="range" min="0" max="85" value="48" step="1">
+                <output id="bgaDarknessValue" for="bgaDarkness">48%</output>
+              </label>
+              <label>
+                <span>Lane darkness</span>
+                <input id="laneDarkness" type="range" min="30" max="95" value="72" step="1">
+                <output id="laneDarknessValue" for="laneDarkness">72%</output>
+              </label>
+            </div>
+          </details>
+        </section>
 
+      </div>
       <div id="status" class="status">Choose a chart folder containing VSRG files such as BMS, BME, BMSON, osu!mania, StepMania, Etterna, KSH, UGC, or SUS.</div>
     </aside>
   </main>
@@ -498,7 +532,7 @@
     <div class="export-actions"><span id="maiExportStatus" role="status"></span><a id="maiExportSave" hidden>Save MP4</a><button id="maiExportAction" type="button">Cancel</button></div>
   </aside>
 
-  <input id="fileInput" type="file" accept=".bms,.bme,.bml,.bmson,.osu,.osz,.zip,.adx,.sm,.ssc,.ksh,.lua,.ugc,.sus,.txt,.wav,.wave,.ogg,.oga,.opus,.mp3,.mp2,.m4a,.aac,.flac,.aif,.aiff,.weba,.caf,.wma,.mp4,.m4v,.webm,.ogv,.mov,.mpeg,.mpg,.mpe,.ts,.m2ts,.wmv,.asf,.bmp,.png,.jpg,.jpeg,.gif,.webp,application/zip,application/x-zip-compressed" multiple hidden>
+  <input id="fileInput" type="file" accept=".bms,.bme,.bml,.bmson,.osu,.osz,.zip,.adx,.sm,.ssc,.ksh,.lua,.ugc,.sus,.txt,.json,.wav,.wave,.ogg,.oga,.opus,.mp3,.mp2,.m4a,.aac,.flac,.aif,.aiff,.weba,.caf,.wma,.mp4,.m4v,.webm,.ogv,.mov,.mkv,.mpeg,.mpg,.mpe,.ts,.m2ts,.wmv,.asf,.bmp,.png,.jpg,.jpeg,.gif,.webp,application/zip,application/x-zip-compressed" multiple hidden>
   <input id="folderInput" type="file" webkitdirectory multiple hidden>
   <script src="vendor/fflate.min.js"></script>
   <script src="vendor/rosu_pp_wasm.js"></script>
@@ -508,13 +542,15 @@
   <script src="modes/bms/index.js?v=2"></script>
   <script src="modes/osu/index.js?v=1"></script>
   <script src="assets/noteskins/ddr-night/tap-note-model-data.js?v=1"></script>
-  <script src="modes/sdvx/parser.js?v=2"></script>
+  <script src="vendor/fengari-web.min.js"></script>
+  <script src="modes/sdvx/parser.js?v=3"></script>
+  <script src="modes/sdvx/chart-effects.js?v=1"></script>
   <script src="modes/sdvx/skins.js?v=2"></script>
   <script src="modes/sdvx/stage.js?v=2"></script>
   <script src="modes/sdvx/motion.js?v=1"></script>
-  <script src="modes/sdvx/field.js?v=3"></script>
+  <script src="modes/sdvx/field.js?v=4"></script>
   <script src="modes/sdvx/audio.js?v=1"></script>
-  <script src="modes/sdvx/index.js?v=2"></script>
+  <script src="modes/sdvx/index.js?v=3"></script>
   <script src="modes/stepmania/scroll.js?v=1"></script>
   <script src="modes/stepmania/index.js?v=40"></script>
   <script src="modes/maimai/geometry.js?v=1"></script>
@@ -522,21 +558,21 @@
   <script src="modes/maimai/intro.js?v=4"></script>
   <script src="modes/maimai/machine-export.js?v=6"></script>
   <script src="modes/maimai/export.js?v=5"></script>
-  <script src="modes/maimai/export-ui.js?v=7"></script>
+  <script src="modes/maimai/export-ui.js?v=8"></script>
   <script src="modes/maimai/clear.js?v=5"></script>
   <script src="modes/maimai/cabinet.js?v=33"></script>
   <script src="modes/maimai/machine-settings.js?v=4"></script>
-  <script src="modes/maimai/machine.js?v=23"></script>
+  <script src="modes/maimai/machine.js?v=24"></script>
   <script src="modes/maimai/renderer.js?v=43"></script>
   <script src="modes/maimai/audio.js?v=5"></script>
   <script src="modes/maimai/index.js?v=8"></script>
   <script src="modes/maimai/mai-notes.js?v=3"></script>
-  <script src="modes/ugc/visuals.js?v=31"></script>
+  <script src="modes/ugc/visuals.js?v=33"></script>
   <script src="modes/ugc/curves.js?v=3"></script>
   <script src="modes/ugc/surfaces.js?v=4"></script>
-  <script src="modes/ugc/renderer.js?v=45"></script>
+  <script src="modes/ugc/renderer.js?v=74"></script>
   <script src="modes/ugc/sus.js?v=1"></script>
-  <script src="modes/ugc/index.js?v=61"></script>
-  <script src="app.js?v=129"></script>
+  <script src="modes/ugc/index.js?v=63"></script>
+  <script src="app.js?v=141"></script>
 </body>
 </html>

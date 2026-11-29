@@ -16,12 +16,16 @@ Four white BT lanes share the center of the highway with two orange FX lanes. Bl
 
 The inspector draws holds and lasers across measure boundaries. Its laser count includes individual segments and slams. The note totals describe chart objects rather than the judgment ticks used for an arcade score.
 
+## Chart visuals
+
+Open the complete song folder or ZIP to keep the effects beside the `.ksh`. The player loads USC `bg.lua` and `fg.lua` layers from the folders referenced by `bg=` and `layer=`. The preview supports scripted gradients and sprites, shader textures and uniforms, and foreground shaders that sample the rendered playfield. Use **Chart visuals** to toggle the layers. Foreground shaders require WebGL 2.
+
 ## Audio
 
 **Audio effects** previews FX holds and laser filters against the song. The viewer supports common gates, retriggers, echo, bitcrushing, pitch shifts, phasing, flanging and filter sweeps. A supplied second audio track or a referenced SwitchAudio file can be used. With **Keysounds** enabled, chart samples and synthesized slam cues follow the shared playback clock. The first Play prepares a seekable effects buffer for the song.
 
 ## Compatibility
 
-The importer accepts UTF-8 and falls back to Shift JIS for older charts. Chart diagnostics identify unrecognized body commands, unavailable alternate tracks and approximate custom effects. Complex DSP parameters, USC skin scripts, engine-specific background layers and nonlinear camera and laser interpolation are outside the current preview. KSON remains on the roadmap.
+The importer accepts UTF-8 and falls back to Shift JIS for older charts. Chart diagnostics identify unrecognized body commands, unavailable alternate tracks and approximate custom effects. Chart visuals support a subset of the USC background and foreground APIs. Stateful background animation restarts on a seek. KSON remains on the roadmap.
 
 The mode uses standalone Canvas artwork and synthesized preset sounds. Its format and playback references are the [KSH specification](https://kson.dev/docs/format-spec/ksh_format/), [USC chart loader](https://github.com/Drewol/unnamed-sdvx-clone/blob/6c3a33f9c66460f13934df034dca7ae3f9a130f9/Beatmap/src/BeatmapFromKSH.cpp) and [USC track geometry](https://github.com/Drewol/unnamed-sdvx-clone/blob/6c3a33f9c66460f13934df034dca7ae3f9a130f9/Main/src/Track.cpp).

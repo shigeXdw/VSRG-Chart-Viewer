@@ -78,6 +78,9 @@
       if (!MaiMachine.active()) document.getElementById("maiMachineSetting").click();
       previewing = MaiMachine.active();
       describeCamera();
+      if (previewing && cabinet.getBoundingClientRect().top < 0) {
+        cabinet.closest(".playfield-panel").scrollIntoView({ block: "start" });
+      }
     }
     camera.addEventListener("change", () => {
       setSettingsOpen(false);

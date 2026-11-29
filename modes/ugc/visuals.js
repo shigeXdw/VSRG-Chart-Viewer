@@ -352,11 +352,13 @@
     const kind = parentType || type, duration = kind === "C" ? .25 : .5;
     if (age < 0 || age >= duration || (!air && parentType && ["h", "s", "T"].includes(kind))) return;
     const progress = age / duration, ease = 1 - (1 - progress) ** 3;
+    const alpha = (1 - progress) ** 2;
+    if (alpha < 1 / 64) return;
     const atlas = effectAtlas(hitPalette(kind, air, color, direction));
     const draw = (region, rx, rz, elevation) => paint(atlas, region, [
       projectPoint(-rx, elevation, rz), projectPoint(rx, elevation, rz),
       projectPoint(rx, elevation, -rz), projectPoint(-rx, elevation, -rz)
-    ], (1 - progress) ** 2);
+    ], alpha);
     draw(sprites.ring, worldWidth * .36 + 60 * ease, 25 + 75 * ease, 0);
     if (age < .12) draw(sprites.flash, worldWidth * .48, 24, 1);
   }
@@ -449,7 +451,7 @@
   function uprightSpark(ctx, atlas, region, project, offset, elevation, width, height) {
     const top = project(offset, elevation + height / 2), bottom = project(offset, elevation - height / 2);
     const w = width * (top.scale + bottom.scale) / 2, h = bottom.y - top.y;
-    if (w <= 0 || h <= 0) return;
+    if (w < .45 || h < .45) return;
     const lean = bottom.x - top.x;
     const left = Math.min(top.x, bottom.x) - w / 2;
     if (Math.abs(lean) < .35) {
@@ -476,7 +478,7 @@
     ctx.drawImage(sprite, left, top.y, w + Math.abs(lean), h);
   }
 
-  function drawHit(ctx, { x, y, width, worldWidth = width, projectPoint, type = "t", parentType, age, seed = 0, air = false, color, direction = "R" }) {
+  function drawHit(ctx, { x, y, width, worldWidth = width, projectPoint, type = "t", parentType, age, seed = 0, air = false, color, direction = "R", particleLimit = Infinity }) {
     const effectType = parentType || type;
     const action = isAirAction(parentType), airPathStart = !action && isAirAction(type);
     const duration = action ? AIR_ACTION_BURST_TIME : effectType === "C" ? .25 : effectType === "f" || airPathStart ? 1 : .5;
@@ -522,9 +524,10 @@
       }
     }
     ctx.globalAlpha = initialAlpha * life;
-    if (life > 0) {
+    if (life >= 1 / 32 && particleLimit > 0) {
       const ex = effectType === "x", atlas = effectAtlas(colors);
-      for (let i = 0; i < (ex ? 45 : 40); i++) {
+      const count = Math.min(ex ? 45 : 40, particleLimit);
+      for (let i = 0; i < count; i++) {
         const position = seededUnit(seed, i), velocity = seededUnit(seed + 17, i);
         const offset = (position - .5) * (worldWidth * .82 + 20 * progress);
         const elevation = (90 + velocity * 210) * progress, size = (1 - progress) * (2 + velocity * 5);
@@ -537,18 +540,18 @@
 
   function drawSustain(ctx, { x, y, width, worldWidth = width, projectPoint, type = "h", phase = 0 }) {
     if (![x, y, width].every(Number.isFinite) || width <= 0) return;
-    const project = projectPoint || screenProjection(x, y), colors = palette(type);
-    // Project a constant-width strip on the same plane as the ribbon.
-    const far = 100, near = -30;
-    const halfWidth = worldWidth * .46;
-    const back = project(0, 1, far), front = project(0, 1, near);
+    const project = projectPoint || screenProjection(x, y);
     ctx.save();
     ctx.globalAlpha *= .68 + Math.sin(phase * Math.PI * 4) * .12;
-    const fill = ctx.createLinearGradient(0, back.y, 0, front.y);
-    fill.addColorStop(0, "rgba(255,255,255,0)"); fill.addColorStop(.75, colors[1]); fill.addColorStop(1, colors[0]);
-    ctx.fillStyle = fill;
-    projectedPolygon(ctx, project, [[-halfWidth, 1, near], [-halfWidth, 1, far], [halfWidth, 1, far], [halfWidth, 1, near]]);
-    ctx.fill();
+    if (type === "h") {
+      const far = 100, near = -30, halfWidth = worldWidth * .46;
+      const back = project(0, 1, far), front = project(0, 1, near), colors = palette(type);
+      const fill = ctx.createLinearGradient(0, back.y, 0, front.y);
+      fill.addColorStop(0, "rgba(255,255,255,0)"); fill.addColorStop(.75, colors[1]); fill.addColorStop(1, colors[0]);
+      ctx.fillStyle = fill;
+      projectedPolygon(ctx, project, [[-halfWidth, 1, near], [-halfWidth, 1, far], [halfWidth, 1, far], [halfWidth, 1, near]]);
+      ctx.fill();
+    }
     ctx.fillStyle = "rgba(255,255,242,.95)";
     projectedPolygon(ctx, project, [[-worldWidth * .43, 2, -3], [worldWidth * .43, 2, -3], [worldWidth * .43, 2, 3], [-worldWidth * .43, 2, 3]]);
     ctx.fill(); ctx.restore();

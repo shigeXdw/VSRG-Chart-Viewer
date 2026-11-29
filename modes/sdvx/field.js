@@ -439,16 +439,6 @@
         if (n.kind === "laser") {
           ribbon(ctx, project, x - h + 0.006, y - h + 0.006, p, q, 0.006, ink);
           ribbon(ctx, project, x + h - 0.006, y + h - 0.006, p, q, 0.006, ink);
-          ribbon(
-            ctx,
-            project,
-            x - h * 0.62,
-            y - h * 0.62,
-            p,
-            q,
-            active ? 0.016 : 0.01,
-            active ? "#f3ffff" : "#c5edfc99"
-          );
         } else {
           ribbon(ctx, project, x - h * 0.83, y - h * 0.83, p, q, h * 0.1, ink);
           ribbon(ctx, project, x + h * 0.83, y + h * 0.83, p, q, h * 0.1, ink);

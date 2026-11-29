@@ -407,6 +407,7 @@
     if (availableWet) sample(wet);
     else if (wet) warn("Pre-rendered FX track missing: " + wet);
     const backdrop = String(meta.bg || "").split(";")[0];
+    const overlay = String(meta.layer || "").split(";")[0];
     const still = /\.(png|jpe?g|bmp|webp|gif)$/i.test(backdrop) ? backdrop : meta.jacket;
     if (meta.jacket) bmp.set("jacket", pathFor(meta.jacket));
     if (still) {
@@ -462,6 +463,7 @@
       longNotes: notes.filter((n) => n.endBeat > n.beat),
       duration: Math.max(0.1, clock.beatToSeconds(previousEnd)),
       ksh: {
+        visualRoots: { bg: backdrop && pathFor(backdrop), fg: overlay && pathFor(overlay) },
         gaugeGain: Number(meta.total) >= 100 ? Number(meta.total) / 100 : 2.1,
         tickrate,
         lasers,

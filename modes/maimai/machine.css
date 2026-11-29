@@ -6,7 +6,7 @@
 }
 #maiMachine {
   position: absolute;
-  inset: 0 0 40px;
+  inset: 0 0 var(--seekbar-height, 40px);
   container-type: size;
   display: grid;
   place-items: center;

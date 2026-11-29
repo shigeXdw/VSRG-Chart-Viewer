@@ -25,6 +25,10 @@ The maimai MP4 exporter loads the unmodified Mediabunny 1.65.2 browser bundle in
 - License: MIT
 - Copyright: Copyright (c) 2026 Arjun Barrett
 
+## Fengari Web
+
+The SOUND VOLTEX player uses the Fengari Web 0.1.4 browser distribution to run chart-provided Lua visuals. [Upstream source](https://github.com/fengari-lua/fengari-web) · [License notices](vendor/fengari-web.LICENSE)
+
 ## rosu-pp-js
 
 - Files: `vendor/rosu_pp_wasm.js`, `vendor/rosu_pp_classic.js`, `vendor/rosu_pp_js.js`, `vendor/rosu_pp_js_bg.wasm`, `vendor/rosu-pp-js.LICENSE`
